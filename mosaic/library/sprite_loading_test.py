@@ -29,8 +29,11 @@ def child_paths(folder: str | Path) -> Iterator[Path]:
     yield from folder.rglob("*")
 
 paths = []
-for path in child_paths(DATA / "sprites" / "Achievements"):
-    paths.append(path)
+count = 0
+for path in child_paths(DATA / "sprites" / "Bosses"):
+    if (count % 150 == 0):
+        paths.append(path)
+    count += 1
 
 spritelib = SpriteLibrary(paths)
 canvas = np.full((512, 512, 3), 255, dtype=np.float32)

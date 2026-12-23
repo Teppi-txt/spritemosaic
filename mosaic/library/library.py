@@ -19,10 +19,18 @@ class SpriteLibrary:
             if image is None or image.ndim != 3 or image.shape[2] != 4:
                 print(f"skipping {path}")
                 continue
-            downscale(image)
+
+            color = average_color(image)          # straight alpha, so first
+
+            f = image.astype(np.float32)
+            f[..., :3] *= f[..., 3:] / 255
+            image = np.rint(downscale(f)).astype(np.uint8)
             height, width = image.shape[:2]
 
-            sprite = Sprite(id, width, height, path.relative_to(DATA).as_posix(), average_color(image), offset)
+            sprite = Sprite(id, width, height, path.relative_to(DATA).as_posix(),
+                            color, offset)
+
+            sprite = Sprite(id, width, height, path.relative_to(DATA).as_posix(), color, offset)
             self.sprites.append(sprite)
             chunks.append(image.ravel())
             offset += image.size

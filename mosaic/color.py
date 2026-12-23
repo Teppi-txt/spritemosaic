@@ -20,8 +20,4 @@ def downscale(image: np.ndarray, max_side: int = 128) -> np.ndarray:
 
     size = (max(1, round(width * scale)), max(1, round(height * scale)))
 
-    # premultiplying fix for alpha bleeding
-    f = image.astype(np.float32)
-    f[..., :3] *= f[..., 3:] / 255
-
-    return cv.resize(f, size, interpolation=cv.INTER_AREA)
+    return cv.resize(image, size, interpolation=cv.INTER_AREA)
