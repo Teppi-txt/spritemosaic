@@ -27,9 +27,6 @@ class SpriteLibrary:
             image = np.rint(downscale(f)).astype(np.uint8)
             height, width = image.shape[:2]
 
-            sprite = Sprite(id, width, height, path.relative_to(DATA).as_posix(),
-                            color, offset)
-
             sprite = Sprite(id, width, height, path.relative_to(DATA).as_posix(), color, offset)
             self.sprites.append(sprite)
             chunks.append(image.ravel())
@@ -45,4 +42,4 @@ class SpriteLibrary:
         s = self.sprites[sprite_id]
         end = s.offset + s.width * s.height * 4
         
-        return self.atlas[s.offset:end].reshape(s.height, s.width, 4)
+        return self.atlas[s.offset:end].astype(np.float32).reshape(s.height, s.width, 4)
