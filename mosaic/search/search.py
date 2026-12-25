@@ -15,6 +15,9 @@ class Search():
     I: np.ndarray = field(init=False)
     rng: np.random.Generator = field(default_factory=np.random.default_rng)
 
+    # cache for color pick weights
+    cdfs: dict = field(default_factory=dict)
+
     average_colors: np.ndarray = field(init=False)
     offsets: np.ndarray = field(init=False)
     widths: np.ndarray = field(init=False)
@@ -29,17 +32,45 @@ class Search():
         self.widths = np.array([s.width for s in sprites], np.int64)
         self.heights = np.array([s.height for s in sprites], np.int64)
 
-    def run_search(self, canvas: np.ndarray, sprite_count: int):
+    def run_search(self, canvas: np.ndarray, sprite_count: int, generations: int,
+                   survivors: int, offspring: int):
         w, h = canvas.shape[:2]
         pool = self.generate_pool(4, max(w, h), sprite_count)
-
         scores = score_batch(canvas, self.target, self.library.atlas, 
-                             self.offsets, self.widths, self.heights, pool)
+                                     self.offsets, self.widths, self.heights, pool)
+        
+        pool, best_scores = self.pick_best(pool, scores, survivors)
+
+        for _ in range(generations):
+            # add new children to the current pool
+            pool = np.vstack([pool, self.mutate_pool(pool, 20)])
+            scores = score_batch(canvas, self.target, self.library.atlas, 
+                                     self.offsets, self.widths, self.heights, pool)
+            pool, scores = self.pick_best(pool, scores, survivors)
 
         rows, best_scores = self.pick_best(pool, scores, 1)
         if best_scores[0] >= 0:
             return None
         return rows[0]    
+
+    def mutate_pool(self, pool: np.ndarray, offspring: int):
+        h, w = self.target.shape[:2]
+
+        # copy offspring children
+        children = np.repeat(pool, offspring, axis=0)
+        n = len(children)
+
+        ids = children[:, 0].astype(int)
+        longest = np.maximum(self.widths, self.heights)
+        size = children[:, 3] * longest[ids]
+
+        # little shifts in position, scale, rotation (relative)
+        x = np.clip(children[:, 1] + self.rng.normal(0, 0.2, n) * size, 0, w)
+        y = np.clip(children[:, 2] + self.rng.normal(0, 0.2, n) * size, 0, h)
+        size = np.clip(size * np.exp(self.rng.normal(0, 0.15, n)), 4, max(w, h))
+        rotation = (children[:, 4] + self.rng.normal(0, 0.25, n)) % (2 * math.pi)
+
+        return np.column_stack((ids, x, y, size / longest[ids], rotation))
 
 
     def generate_pool(self, min_size: int, max_size: int, sprite_count: int):
@@ -50,13 +81,12 @@ class Search():
             region_x, region_y, region_size = self.generate_random_region(min_size, max_size)
             color = self.average_region_color(region_x, region_y, region_size, region_size)
 
-            p = self.color_weights(color)
-            i = self.rng.choice(len(p), p=p)
+            i = self.pick_sprite(color)
 
             # choose the scale based on the biggest side
             scale = region_size / max(self.widths[i], self.heights[i])
 
-            rotation = self.rng.uniform(0, 360)
+            rotation = self.rng.uniform(0, 2 * math.pi)
             pool[sprite_num] = (i, region_x, region_y, scale, rotation)
         return pool
 
@@ -141,6 +171,16 @@ class Search():
         """Return the k best rows and their scores."""
         order = np.argsort(scores)[:k]
         return pool[order], scores[order]
+
+    def pick_sprite(self, color):
+        key = tuple(int(v) // 32 for v in color)
+        cdf = self.cdfs.get(key)
+        if cdf is None:
+            center = (np.array(key) + 0.5) * 32
+            cdf = np.cumsum(self.color_weights(center))
+            self.cdfs[key] = cdf
+        r = self.rng.random() * cdf[-1]
+        return int(np.searchsorted(cdf, r, side="right"))
 
 if __name__ == "__main__":
     import doctest

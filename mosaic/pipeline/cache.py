@@ -3,7 +3,7 @@ import numpy as np
 
 import hashlib
 
-CACHE_VERSION = 1   # bump when you change the processing code
+CACHE_VERSION = 1
 
 def fingerprint(paths, max_side=128):
     """Hash of each file's path, size and modification time, plus settings.
