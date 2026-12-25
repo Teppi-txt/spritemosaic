@@ -2,6 +2,8 @@ from mosaic.library.sprite import Sprite
 import cv2 as cv
 import numpy as np
 
+import mosaic.pipeline.cache as cache
+
 from mosaic.paths import DATA
 from mosaic.color import average_color, downscale
 
@@ -10,6 +12,24 @@ class SpriteLibrary:
     #atlas: ndarray[] store the global sprite bytestream in an array and offsets in the sprite objects
 
     def __init__(self, paths: list[Path]):
+        if cache.is_cache_valid(paths):
+            self.load_cache()
+        else:
+            self.build(paths)
+            cache.save_cache(self, paths)
+
+    def load_cache(self) -> None:
+        with np.load(cache.CACHE) as data:
+            self.atlas = data["atlas"]
+            rows = zip(data["widths"].tolist(), data["heights"].tolist(),
+                       data["paths"].tolist(), data["colors"].tolist(),
+                       data["offsets"].tolist())
+            self.sprites = [
+                Sprite(i, w, h, path, tuple(color), offset)
+                for i, (w, h, path, color, offset) in enumerate(rows)
+            ]
+
+    def build(self, paths: list[Path]) -> None:
         self.sprites: list[Sprite] = []
         chunks, offset = [], 0
 
@@ -34,6 +54,9 @@ class SpriteLibrary:
 
         if len(chunks) > 0:
             self.atlas = np.concatenate(chunks)
+
+        cache.save_cache(self, paths)
+    
 
     def get_sprite_data(self, sprite_id: int):
         s = self.sprites[sprite_id]

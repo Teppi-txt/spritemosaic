@@ -22,8 +22,8 @@ def child_paths(folder: str | Path) -> Iterator[Path]:
 
 paths = []
 count = 0
-for path in child_paths(DATA / "sprites" / "Bosses"):
-    if (count % 5 == 0):
+for path in child_paths(DATA / "sprites"):
+    if (count % 15 == 0):
         paths.append(path)
     count += 1
 
