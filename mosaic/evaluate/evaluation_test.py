@@ -5,7 +5,7 @@ Setup
 >>> import math
 >>> import numpy as np
 >>> from evaluate import (score_simple, score_scaled, score_affine,
-...                       sample_bilinear, score_bilinear)
+...                       sample_bilinear, score_bilinear, score_batch)
 
 >>> def val(x):
 ...     return round(float(x), 2) + 0.0
@@ -112,8 +112,19 @@ Scoring must not modify the canvas
 ----------------------------------
 >>> bool(canvas.any() or c.any() or big.any())
 False
+
+>>> spr = np.full((2, 2, 4), 10, np.uint8)
+>>> spr[..., 3] = 255
+>>> cv0 = np.zeros((4, 4, 3), np.float32)
+>>> tg = np.full((4, 4, 3), 10, np.float32)
+>>> pool = np.array([(0, 11, 11, 1, 0), (0, 2, 2, 1, 0)], float)
+>>> score_batch(cv0, tg, spr.ravel(), np.array([0]), np.array([2]),
+...             np.array([2]), pool).tolist()
+[0.0, -1200.0]
 """
 
 if __name__ == "__main__":
     import doctest
     print(doctest.testmod())
+
+    

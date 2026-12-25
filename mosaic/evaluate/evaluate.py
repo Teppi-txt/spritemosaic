@@ -1,5 +1,6 @@
 import math
-from numba import njit
+from numba import njit, prange
+import numpy as np
 
 from mosaic.color import sample_bilinear
 
@@ -152,3 +153,19 @@ def score_bilinear(canvas, target, sprite, cx, cy, scale, rotation):
                 new = bil_color[c] + old * (1 - alpha)
                 delta += (new - goal) * (new - goal) - (old - goal) * (old - goal)
     return delta
+
+@njit(parallel=True)
+def score_batch(canvas, target, atlas, offsets, widths, heights, pool):
+    scores = np.zeros(len(pool))
+    for i in prange(len(pool)):
+        sprite_id = int(pool[i, 0])
+        x = pool[i, 1]
+        y = pool[i, 2]
+        scale = pool[i, 3]
+        rotation = pool[i, 4]
+
+        s_offset = offsets[sprite_id]
+        w, h = widths[sprite_id], heights[sprite_id]
+        sprite = atlas[s_offset:s_offset + h * w * 4].reshape(h, w, 4)
+        scores[i] = score_bilinear(canvas, target, sprite, x, y, scale, rotation)
+    return scores

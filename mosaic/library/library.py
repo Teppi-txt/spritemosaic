@@ -1,4 +1,4 @@
-from sprite import Sprite
+from mosaic.library.sprite import Sprite
 import cv2 as cv
 import numpy as np
 
@@ -31,9 +31,6 @@ class SpriteLibrary:
             self.sprites.append(sprite)
             chunks.append(image.ravel())
             offset += image.size
-
-            print("successfully added sprite " + str(id))
-            print(sprite)
 
         if len(chunks) > 0:
             self.atlas = np.concatenate(chunks)

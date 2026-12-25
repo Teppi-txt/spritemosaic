@@ -1,4 +1,4 @@
-from sprite import Sprite
+from mosaic.library.sprite import Sprite
 import cv2 as cv
 import numpy as np
 

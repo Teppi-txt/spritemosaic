@@ -5,6 +5,7 @@ import numpy as np
 from dataclasses import dataclass, field
 from mosaic.library.library import SpriteLibrary
 from mosaic.color import sample_bilinear
+from mosaic.evaluate.evaluate import score_bilinear, score_batch
 
 
 @dataclass()
@@ -28,20 +29,34 @@ class Search():
         self.widths = np.array([s.width for s in sprites], np.int64)
         self.heights = np.array([s.height for s in sprites], np.int64)
 
-    def generate_pool(self, size: int, sprite_count: int):
+    def run_search(self, canvas: np.ndarray, sprite_count: int):
+        w, h = canvas.shape[:2]
+        pool = self.generate_pool(4, max(w, h), sprite_count)
+
+        scores = score_batch(canvas, self.target, self.library.atlas, 
+                             self.offsets, self.widths, self.heights, pool)
+
+        rows, best_scores = self.pick_best(pool, scores, 1)
+        if best_scores[0] >= 0:
+            return None
+        return rows[0]    
+
+
+    def generate_pool(self, min_size: int, max_size: int, sprite_count: int):
         # generate sprite_count regions with their average color
         # select a sprite weighted based on the average color
-        pool = np.empty((m, 5))
+        pool = np.empty((sprite_count, 5))
         for sprite_num in range(sprite_count):
-            region_x, region_y, region_size = self.generate_random_region()
+            region_x, region_y, region_size = self.generate_random_region(min_size, max_size)
             color = self.average_region_color(region_x, region_y, region_size, region_size)
 
             p = self.color_weights(color)
             i = self.rng.choice(len(p), p=p)
 
             # choose the scale based on the biggest side
-            scale = size / max(self.widths[i], self.heights[i])
-            rotation = self.rng.uniform(0, 2 * math.pi)
+            scale = region_size / max(self.widths[i], self.heights[i])
+
+            rotation = self.rng.uniform(0, 360)
             pool[sprite_num] = (i, region_x, region_y, scale, rotation)
         return pool
 
@@ -88,7 +103,7 @@ class Search():
         return b, g, r, a
 
     def average_region_color(self, x, y, w, h):
-        target_w, target_h = self.target.shape[:2]
+        target_h, target_w = self.target.shape[:2]
 
         x0 = math.floor(x - w/2)
         x1 = math.ceil(x + w/2)
@@ -114,11 +129,18 @@ class Search():
         return x, y, size
 
     def color_weights(self, color, temperature=40.0, uniform=0.1):
-        """I don't even know how this function works, rewrite soon."""
-        d = ((self.colors - color) ** 2).sum(axis=1)
+        # calculate color distance
+        d = ((self.average_colors - color) ** 2).sum(axis=1)
+
+        # exponential pdf
         p = np.exp(-(d - d.min()) / (2 * temperature ** 2))
         p /= p.sum()
         return (1 - uniform) * p + uniform / len(p)
+
+    def pick_best(self, pool, scores, k):
+        """Return the k best rows and their scores."""
+        order = np.argsort(scores)[:k]
+        return pool[order], scores[order]
 
 if __name__ == "__main__":
     import doctest
