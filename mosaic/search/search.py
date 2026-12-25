@@ -35,7 +35,7 @@ class Search():
     def run_search(self, canvas: np.ndarray, sprite_count: int, generations: int,
                    survivors: int, offspring: int):
         w, h = canvas.shape[:2]
-        pool = self.generate_pool(4, max(w, h), sprite_count)
+        pool = self.generate_pool(10, max(w, h), sprite_count)
         scores = score_batch(canvas, self.target, self.library.atlas, 
                                      self.offsets, self.widths, self.heights, pool)
         
@@ -43,7 +43,7 @@ class Search():
 
         for _ in range(generations):
             # add new children to the current pool
-            pool = np.vstack([pool, self.mutate_pool(pool, 20)])
+            pool = np.vstack([pool, self.mutate_pool(pool, offspring)])
             scores = score_batch(canvas, self.target, self.library.atlas, 
                                      self.offsets, self.widths, self.heights, pool)
             pool, scores = self.pick_best(pool, scores, survivors)

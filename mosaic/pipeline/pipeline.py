@@ -29,7 +29,7 @@ for path in child_paths(DATA / "sprites" / "Bosses"):
     count += 1
 
 spritelib = SpriteLibrary(paths)
-image = cv.imread(str(DATA / "target3.png"))
+image = cv.imread(str(DATA / "target4.jpg"))
 if image is None:
     raise FileNotFoundError("couldn't read target.jpg")
 target = downscale(image, 512).astype(np.float32)   # from mosaic.color
@@ -39,7 +39,7 @@ display = np.full((target.shape[0] * SCALE, target.shape[1] * SCALE, 3), 255, np
 search = Search(target, spritelib)
 
 for _ in range(5000):
-    row = search.run_search(canvas, 1000, 5, 20, 5)
+    row = search.run_search(canvas, 2000, 5, 20, 5)
     if row is None:
         continue
     p = Placement(int(row[0]), *map(float, row[1:]))
