@@ -24,12 +24,12 @@ def child_paths(folder: str | Path) -> Iterator[Path]:
 
 paths = []
 count = 0
-for path in child_paths(DATA / "celeste_sprites"):
+for path in child_paths(DATA / "sprites"):
     paths.append(path)
     count += 1
 
 spritelib = SpriteLibrary(paths)
-image = cv.imread(str(DATA / "target8.png"))
+image = cv.imread(str(DATA / "targets" / "target10.webp"))
 if image is None:
     raise FileNotFoundError("couldn't read target.jpg")
 target = downscale(image, 512).astype(np.float32)   # from mosaic.color
@@ -56,7 +56,8 @@ for _ in range(5000):
     draw_sprite(display, full, big)
 
     view = np.rint(display.clip(0, 255)).astype(np.uint8)
-    cv.imwrite(DATA / "output.png", view)
+    cv.imwrite(DATA / "output" / "output.png", view)
+    cv.imshow("canvas", view)
     cv.waitKey(1)
 
 cv.waitKey(0)

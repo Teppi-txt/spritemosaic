@@ -13,6 +13,7 @@ class SpriteLibrary:
 
     def __init__(self, paths: list[Path]):
         if cache.is_cache_valid(paths):
+            print("cache valid")
             self.load_cache()
         else:
             self.build(paths)

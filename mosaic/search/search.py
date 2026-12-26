@@ -107,7 +107,7 @@ class Search():
             # choose the scale based on the biggest side
             scale = region_size / max(self.widths[i], self.heights[i])
 
-            rotation = self.rng.uniform(-0.2, 0.2) #0, 2 * math.pi)
+            rotation = self.rng.uniform(0, 2 * math.pi)
             pool[sprite_num] = (i, region_x, region_y, scale, rotation)
         return pool
 
@@ -179,7 +179,7 @@ class Search():
         size = math.exp(self.rng.uniform(math.log(min_size), math.log(max_size)))
 
         cv.circle(self.heat, (col, row), 1, (0, 255, 0), -1)
-        return row, col, size
+        return col, row, size
 
     def build_position_cdf(self, uniform=0.1):
         p = self.diff.ravel() / max(self.diff.sum(), 1e-9)
