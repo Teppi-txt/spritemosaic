@@ -226,9 +226,19 @@ __marimo__/
 
 # project specific
 /data/*
+
+!/data/sprites/
+!/data/output/
+!/data/targets/
+
+/data/sprites/*
+/data/output/*
+/data/targets/*
+
 !/data/sprites/.gitkeep
 !/data/output/.gitkeep
 !/data/targets/.gitkeep
+
 /runs/
 
 /mosaic/pipeline/pipeline_profiled.py
