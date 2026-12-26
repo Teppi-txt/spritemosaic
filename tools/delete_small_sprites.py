@@ -1,6 +1,4 @@
-"""Delete PNG sprites whose width or height is below a minimum
-
-    python delete_small_sprites.py data/sprites --min-size 16
+"""
     python delete_small_sprites.py data/sprites --min-size 16 --delete
 """
 import argparse

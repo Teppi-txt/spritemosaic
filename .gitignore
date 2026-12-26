@@ -225,7 +225,10 @@ __marimo__/
 .streamlit/secrets.toml
 
 # project specific
-/data/
+/data/*
+!/data/sprites/.gitkeep
+!/data/output/.gitkeep
+!/data/targets/.gitkeep
 /runs/
 
 /mosaic/pipeline/pipeline_profiled.py
