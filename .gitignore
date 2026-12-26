@@ -227,3 +227,6 @@ __marimo__/
 # project specific
 /data/
 /runs/
+
+/mosaic/pipeline/pipeline_profiled.py
+*.txt

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from mosaic.library.library import SpriteLibrary
 from mosaic.color import sample_bilinear
 from mosaic.evaluate.evaluate import score_bilinear, score_batch
+from mosaic.search.bias import generate_diff_map
 
 
 @dataclass()
@@ -18,10 +19,20 @@ class Search():
     # cache for color pick weights
     cdfs: dict = field(default_factory=dict)
 
+    # cache for picking region location
+    pos_cdf: np.ndarray = field(init=False)
+
     average_colors: np.ndarray = field(init=False)
     offsets: np.ndarray = field(init=False)
     widths: np.ndarray = field(init=False)
     heights: np.ndarray = field(init=False)
+
+
+    diff: np.ndarray = field(init=False)
+
+
+    # debugging values
+    heat: np.ndarray = field(init=False)
 
     def __post_init__(self) -> None:
         self.I = cv.integral(self.target)
@@ -32,14 +43,24 @@ class Search():
         self.widths = np.array([s.width for s in sprites], np.int64)
         self.heights = np.array([s.height for s in sprites], np.int64)
 
+        self.size_ra = float(max(self.target.shape[:2]))
+
     def run_search(self, canvas: np.ndarray, sprite_count: int, generations: int,
                    survivors: int, offspring: int):
+        self.diff = generate_diff_map(self.target, canvas)
+        self.pos_cdf = self.build_position_cdf()
+
+        view = np.rint(np.sqrt(self.diff / 3)).astype(np.uint8)
+        self.heat = cv.applyColorMap(view, cv.COLORMAP_INFERNO) 
+
         w, h = canvas.shape[:2]
         pool = self.generate_pool(10, max(w, h), sprite_count)
         scores = score_batch(canvas, self.target, self.library.atlas, 
                                      self.offsets, self.widths, self.heights, pool)
         
         pool, best_scores = self.pick_best(pool, scores, survivors)
+
+        cv.imshow("heatmap", self.heat)
 
         for _ in range(generations):
             # add new children to the current pool
@@ -86,7 +107,7 @@ class Search():
             # choose the scale based on the biggest side
             scale = region_size / max(self.widths[i], self.heights[i])
 
-            rotation = self.rng.uniform(0, 2 * math.pi)
+            rotation = self.rng.uniform(-0.2, 0.2) #0, 2 * math.pi)
             pool[sprite_num] = (i, region_x, region_y, scale, rotation)
         return pool
 
@@ -152,11 +173,17 @@ class Search():
         return total / ((y1 - y0) * (x1 - x0))
 
     def generate_random_region(self, min_size, max_size):
-        h, w = self.target.shape[:2]
-        x = self.rng.uniform(0, w)
-        y = self.rng.uniform(0, h)
+        r = self.rng.random() * self.pos_cdf[-1]
+        pick = int(np.searchsorted(self.pos_cdf, r, side="right"))
+        row, col = divmod(pick, self.diff.shape[1])
         size = math.exp(self.rng.uniform(math.log(min_size), math.log(max_size)))
-        return x, y, size
+
+        cv.circle(self.heat, (col, row), 1, (0, 255, 0), -1)
+        return row, col, size
+
+    def build_position_cdf(self, uniform=0.1):
+        p = self.diff.ravel() / max(self.diff.sum(), 1e-9)
+        return np.cumsum((1 - uniform) * p + uniform / p.size)
 
     def color_weights(self, color, temperature=40.0, uniform=0.1):
         # calculate color distance
@@ -181,6 +208,7 @@ class Search():
             self.cdfs[key] = cdf
         r = self.rng.random() * cdf[-1]
         return int(np.searchsorted(cdf, r, side="right"))
+
 
 if __name__ == "__main__":
     import doctest

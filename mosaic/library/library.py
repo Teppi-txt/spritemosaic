@@ -36,11 +36,16 @@ class SpriteLibrary:
         for path in paths:
             id = len(self.sprites)
             image = cv.imread(str(path), cv.IMREAD_UNCHANGED)
-            if image is None or image.ndim != 3 or image.shape[2] != 4:
+            if image is None:
                 print(f"skipping {path}")
                 continue
 
-            color = average_color(image)          # straight alpha, so first
+            elif image is not None and image.ndim == 2:
+                image = cv.cvtColor(image, cv.COLOR_GRAY2BGRA)
+            elif image is not None and image.shape[2] == 3:
+                image = cv.cvtColor(image, cv.COLOR_BGR2BGRA)
+
+            color = average_color(image) # straight alpha, so first
 
             f = image.astype(np.float32)
             f[..., :3] *= f[..., 3:] / 255
