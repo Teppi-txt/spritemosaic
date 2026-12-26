@@ -61,3 +61,15 @@ def sample_bilinear(sprite, u, v):
             a += sprite[row, col, 3] * wy * wx
 
     return b, g, r, a
+
+def read_bgra(path):
+    image = cv.imread(str(path), cv.IMREAD_UNCHANGED)
+    if image is None:
+        return None
+    if image.dtype == np.uint16:
+        image = (image // 257).astype(np.uint8)
+    if image.ndim == 2:
+        return cv.cvtColor(image, cv.COLOR_GRAY2BGRA)
+    if image.shape[2] == 3:
+        return cv.cvtColor(image, cv.COLOR_BGR2BGRA)
+    return image

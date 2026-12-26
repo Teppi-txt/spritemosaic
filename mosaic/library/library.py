@@ -16,6 +16,7 @@ class SpriteLibrary:
             print("cache valid")
             self.load_cache()
         else:
+            print("cache invalid")
             self.build(paths)
             cache.save_cache(self, paths)
 

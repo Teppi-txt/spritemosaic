@@ -30,6 +30,8 @@ class Search():
 
     diff: np.ndarray = field(init=False)
 
+    # number of placements able to be returned by search
+    placement_limit: int = field(init=False)
 
     # debugging values
     heat: np.ndarray = field(init=False)
@@ -44,6 +46,7 @@ class Search():
         self.heights = np.array([s.height for s in sprites], np.int64)
 
         self.size_ra = float(max(self.target.shape[:2]))
+        self.placement_limit = 1
 
     def run_search(self, canvas: np.ndarray, sprite_count: int, generations: int,
                    survivors: int, offspring: int):
@@ -55,24 +58,19 @@ class Search():
 
         w, h = canvas.shape[:2]
         pool = self.generate_pool(10, max(w, h), sprite_count)
-        scores = score_batch(canvas, self.target, self.library.atlas, 
-                                     self.offsets, self.widths, self.heights, pool)
-        
-        pool, best_scores = self.pick_best(pool, scores, survivors)
+        scores = self.score_pool(canvas, pool)
+        pool, scores = self.pick_best(pool, scores, survivors)
 
         cv.imshow("heatmap", self.heat)
 
         for _ in range(generations):
-            # add new children to the current pool
-            pool = np.vstack([pool, self.mutate_pool(pool, offspring)])
-            scores = score_batch(canvas, self.target, self.library.atlas, 
-                                     self.offsets, self.widths, self.heights, pool)
-            pool, scores = self.pick_best(pool, scores, survivors)
+            children = self.mutate_pool(pool, offspring)
+            pool, scores = self.keep_best_per_parent(pool, scores, children, self.score_pool(canvas, children))
 
-        rows, best_scores = self.pick_best(pool, scores, 1)
-        if best_scores[0] >= 0:
-            return None
-        return rows[0]    
+        return self.pick_non_overlapping(pool, scores)
+
+    def score_pool(self, canvas, pool):
+        return score_batch(canvas, self.target, self.library.atlas, self.offsets, self.widths, self.heights, pool)
 
     def mutate_pool(self, pool: np.ndarray, offspring: int):
         h, w = self.target.shape[:2]
@@ -93,6 +91,19 @@ class Search():
 
         return np.column_stack((ids, x, y, size / longest[ids], rotation))
 
+    def keep_best_per_parent(self, pool, scores, children, child_scores):
+        n = len(pool)
+        placements = children.reshape(n, -1, 5)
+        p_scores = child_scores.reshape(n, -1)
+
+        rows = np.arange(n)
+        best = p_scores.argmin(axis=1)
+        better = p_scores[rows, best] < scores
+
+        pool = np.where(better[:, None], placements[rows, best], pool)
+        scores = np.where(better, p_scores[rows, best], scores)
+        return pool, scores
+
 
     def generate_pool(self, min_size: int, max_size: int, sprite_count: int):
         # generate sprite_count regions with their average color
@@ -111,47 +122,35 @@ class Search():
             pool[sprite_num] = (i, region_x, region_y, scale, rotation)
         return pool
 
-    def average_region_color(self, x, y, w, h, rotation):
-        # calculate the average color of the target in the region
+    def pick_non_overlapping(self, pool, scores, min_ratio=0.6):
+        chosen = []
+        boxes = []
 
-        cw, ch = self.target.shape[:2]
+        order = np.argsort(scores)
+        best = scores[order[0]]
 
-        cosr = math.cos(rotation)
-        sinr = math.sin(rotation)
+        for n in order:
+            if scores[n] >= 0 or scores[n] > min_ratio * best:
+                break
 
-        half_w = 0.5 * ((cw + 1) * abs(cosr) + (ch + 1) * abs(sinr))
-        half_h = 0.5 * ((cw + 1) * abs(sinr) + (ch + 1) * abs(cosr))
+            sprite_id, x, y, scale, rotation = pool[n]
+            w, h = self.widths[int(sprite_id)] + 1, self.heights[int(sprite_id)] + 1
+            cos, sin = abs(math.cos(rotation)), abs(math.sin(rotation))
 
-        x0 = x - half_w
-        x1 = x + half_w
-        y0 = y - half_h
-        y1 = y + half_h
+            # calculate the big bounding box
+            hw = 0.5 * scale * (w * cos + h * sin)
+            hh = 0.5 * scale * (w * sin + h * cos)
 
-        x0 = math.floor(max(x0, 0))
-        y0 = math.floor(max(y0, 0))
-        x1 = math.ceil(min(x1, cw))
-        y1 = math.ceil(min(y1, ch))
+            if any(abs(x - bx) < hw + bw and abs(y - by) < hh + bh for bx, by, bw, bh in boxes):
+                continue
 
-        r = g = b = a = 0.0
-        for cx in range(x0, x1):
-            offsetx = cx - x + 0.5
+            chosen.append(pool[n])
+            boxes.append((x, y, hw, hh))
+            if len(chosen) == self.placement_limit:
+                self.placement_limit += 1
+                break
 
-            for cy in range(y0, y1):
-                offsety = cy - y + 0.5
-
-                region_x = offsetx * cosr + offsety * sinr + w/2
-                region_y = -offsetx * sinr + offsety * cosr
-    
-                region_x = region_x/scale + w/2
-                region_y = region_y/scale + h/2
-
-                bil_color = sample_bilinear(self.target, region_x, region_y)
-
-                b += bil_color[0]
-                g += bil_color[1]
-                r += bil_color[2]
-                a += bil_color[3]
-        return b, g, r, a
+        return chosen
 
     def average_region_color(self, x, y, w, h):
         target_h, target_w = self.target.shape[:2]
@@ -181,7 +180,7 @@ class Search():
         cv.circle(self.heat, (col, row), 1, (0, 255, 0), -1)
         return col, row, size
 
-    def build_position_cdf(self, uniform=0.1):
+    def build_position_cdf(self, uniform=0.4):
         p = self.diff.ravel() / max(self.diff.sum(), 1e-9)
         return np.cumsum((1 - uniform) * p + uniform / p.size)
 
