@@ -7,6 +7,8 @@
 
 It is an extension of [shapemosaic](https://github.com/Teppi-txt/shapemosaic), which did the same with plain polygons. This version is written in Python and relies on NumPy + OpenCV for the core stack and Numba for multithreading and performance.
 
+## Background
+**shapemosaic**, the previous iteration of this project, used the same general algorithm to recreate images with generic shapes rather than sprites. This project uses similar ideas from **shapemosaic** such as scanning over bounding boxes, scoring by improvement and difference masks to weight placements.
 
 ## Features
 - Sprite drawn with free position, scale and rotation
@@ -86,5 +88,8 @@ python main.py
 -->
 *Coming soon.*
 
-## Background
-**shapemosaic**, the previous iteration of this project, used the same general algorithm to recreate images with generic shapes rather than sprites. This project uses similar ideas from **shapemosaic** such as scanning over bounding boxes, scoring by improvement and difference masks to weight placements.
+## Additional Tools
+Included in the /tools directory are two python scripts which help with preparing sprites for use with the program. 
+
+- **split_sprites.py** recursively seperates sprite sheets commonly used in games by transparency, seperating the individual sprites into their own files.
+- **delete_small_sprites.py** recursively deletes all sprites with one dimension under the specified argument, used to remove small particle-like sprites which are generally not recognisable in a collage.
