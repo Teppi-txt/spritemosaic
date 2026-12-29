@@ -5,7 +5,7 @@ import numpy as np
 from dataclasses import dataclass, field
 from mosaic.library.library import SpriteLibrary
 from mosaic.color import sample_bilinear
-from mosaic.evaluate.evaluate import score_bilinear, score_batch
+from mosaic.evaluate.evaluate import score_bilinear, score_batch, color_error
 from mosaic.search.bias import generate_diff_map
 
 
@@ -27,7 +27,6 @@ class Search():
     widths: np.ndarray = field(init=False)
     heights: np.ndarray = field(init=False)
 
-
     diff: np.ndarray = field(init=False)
 
     # number of placements able to be returned by search
@@ -46,7 +45,7 @@ class Search():
         self.heights = np.array([s.height for s in sprites], np.int64)
 
         self.size_ra = float(max(self.target.shape[:2]))
-        self.placement_limit = 1
+        self.placement_limit = 5
 
     def run_search(self, canvas: np.ndarray, sprite_count: int, generations: int,
                    survivors: int, offspring: int):
@@ -65,8 +64,15 @@ class Search():
 
         for _ in range(generations):
             children = self.mutate_pool(pool, offspring)
-            pool, scores = self.keep_best_per_parent(pool, scores, children, self.score_pool(canvas, children))
+            child_scores = self.score_pool(canvas, children)
+            pool, scores = self.pick_best(np.vstack([pool, children]),
+                                        np.concatenate([scores, child_scores]), survivors)
 
+        best = np.argmin(scores)
+
+        if scores[best] >= 0:
+            return []
+        
         return self.pick_non_overlapping(pool, scores)
 
     def score_pool(self, canvas, pool):
@@ -88,6 +94,11 @@ class Search():
         y = np.clip(children[:, 2] + self.rng.normal(0, 0.2, n) * size, 0, h)
         size = np.clip(size * np.exp(self.rng.normal(0, 0.15, n)), 4, max(w, h))
         rotation = (children[:, 4] + self.rng.normal(0, 0.25, n)) % (2 * math.pi)
+
+        # chance to swap out a sprite
+        for j in np.flatnonzero(self.rng.random(n) < 0.1):
+            color = self.average_region_color(x[j], y[j], size[j], size[j])
+            ids[j] = self.pick_sprite(color)
 
         return np.column_stack((ids, x, y, size / longest[ids], rotation))
 
@@ -147,7 +158,6 @@ class Search():
             chosen.append(pool[n])
             boxes.append((x, y, hw, hh))
             if len(chosen) == self.placement_limit:
-                self.placement_limit += 1
                 break
 
         return chosen
@@ -177,16 +187,17 @@ class Search():
         row, col = divmod(pick, self.diff.shape[1])
         size = math.exp(self.rng.uniform(math.log(min_size), math.log(max_size)))
 
-        cv.circle(self.heat, (col, row), 1, (0, 255, 0), -1)
+        #cv.circle(self.heat, (col, row), 1, (0, 255, 0), -1)
         return col, row, size
 
-    def build_position_cdf(self, uniform=0.4):
+    def build_position_cdf(self, uniform=0.25):
         p = self.diff.ravel() / max(self.diff.sum(), 1e-9)
         return np.cumsum((1 - uniform) * p + uniform / p.size)
 
     def color_weights(self, color, temperature=40.0, uniform=0.1):
         # calculate color distance
-        d = ((self.average_colors - color) ** 2).sum(axis=1)
+        diff = self.average_colors - color
+        d = color_error(diff[:, 0], diff[:, 1], diff[:, 2])
 
         # exponential pdf
         p = np.exp(-(d - d.min()) / (2 * temperature ** 2))
@@ -194,17 +205,18 @@ class Search():
         return (1 - uniform) * p + uniform / len(p)
 
     def pick_best(self, pool, scores, k):
-        """Return the k best rows and their scores."""
         order = np.argsort(scores)[:k]
         return pool[order], scores[order]
 
     def pick_sprite(self, color):
         key = tuple(int(v) // 32 for v in color)
         cdf = self.cdfs.get(key)
+
         if cdf is None:
             center = (np.array(key) + 0.5) * 32
             cdf = np.cumsum(self.color_weights(center))
             self.cdfs[key] = cdf
+            
         r = self.rng.random() * cdf[-1]
         return int(np.searchsorted(cdf, r, side="right"))
 

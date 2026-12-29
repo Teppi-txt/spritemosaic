@@ -106,8 +106,6 @@ def score_affine(canvas, target, sprite, cx, cy, scale, rotation):
 
 @njit
 def score_bilinear(canvas, target, sprite, cx, cy, scale, rotation):
-    """Performs score_affine with bilinear scaling"""
-        # loop through all 
     h, w = sprite.shape[:2]
 
 
@@ -182,7 +180,6 @@ def score_batch(canvas, target, atlas, offsets, widths, heights, pool):
 
 @njit
 def color_error(db, dg, dr, chroma=3.0):
-    """Squared color difference (cares more about hue)."""
     y = 0.114 * db + 0.587 * dg + 0.299 * dr
     cb, cr = db - y, dr - y
     return y * y + chroma * (cb * cb + cr * cr)
