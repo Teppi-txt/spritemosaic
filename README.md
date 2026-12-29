@@ -91,5 +91,5 @@ python main.py
 ## Additional Tools
 Included in the /tools directory are two python scripts which help with preparing sprites for use with the program. 
 
-- **split_sprites.py** recursively seperates sprite sheets commonly used in games by transparency, seperating the individual sprites into their own files.
-- **delete_small_sprites.py** recursively deletes all sprites with one dimension under the specified argument, used to remove small particle-like sprites which are generally not recognisable in a collage.
+- **split_sprites.py** recursively seperates sprite sheets commonly used in games by transparency, separating the individual sprites into their own files.
+- **delete_small_sprites.py** recursively deletes all sprites with one dimension under the specified argument, used to remove small particle-like sprites which are generally not recognisable in a render.
