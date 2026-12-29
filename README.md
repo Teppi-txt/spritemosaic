@@ -44,7 +44,7 @@ python main.py
 - Sprites with less detail result in cleaner renders, since thin outlines/intricate details don't scale well
 - Use sprite sets with a wide range of hues, since the program can't color shift any sprites
 - Choose target images with clean color regions, and avoid gradients or thin details
-- Target images where busy sections have distinct hues work better than similar hues
+- Choose target images where busy sections have distinct hues rather than similar hues
 
 ## How it works
 1. Generate a difference map between the canvas and target to decide where to try new sprites.
