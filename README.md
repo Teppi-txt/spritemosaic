@@ -51,7 +51,7 @@ python main.py
 ## How it works
 1. Generate a difference map between the canvas and target to decide where to try new sprites.
 2. Based on the difference map, generate random square regions of varying sizes and locations
-3. For each region, choose a sprite and rotation. Sprites are weighted by the similarity between average color and the average color of the region on the target.
+3. For each region, choose a sprite and rotation. Sprites are weighted by the similarity between their average color and the average color of the region on the target.
 4. Each sprite is scored by how much it would improve the image, prioritising hue over brightness.
 5. The best candidates are kept and clones are created, which are shifted slightly in position, size and rotation.
 6. The winner is chosen and drawn, which starts another search from step 1.
