@@ -11,8 +11,7 @@ It is an extension of [shapemosaic](https://github.com/Teppi-txt/shapemosaic), w
 **shapemosaic**, the previous iteration of this project, used the same general algorithm to recreate images with generic shapes rather than sprites. This project uses similar ideas from **shapemosaic** such as scanning over bounding boxes, scoring by improvement and difference masks to weight placements.
 
 ## Features
-- Sprite drawn with free position, scale and rotation
-- Renders from the original sprite files at a higher resolution than the search
+- Generate [renders](#example-renders) from sprites drawn with free position, scale and rotation
 - Start a render from a pre-existing image
 - Export render as video
 - Live preview with error heatmap
@@ -57,7 +56,20 @@ python main.py
 6. The winner is chosen and drawn, which starts another search from step 1.
 
 ## Optimisations
-*Coming soon.*
+### Runtime
+- Scoring functions uses Numba's machine code precompilation and multi-threading
+- Evaluation is only computed over bounding boxes, and uses a simplified square bounding box compared to** shapemosaic**
+- Sprites with similar average color are split into precomputed color buckets to speed up sprite selection
+- Region colors come from a summed-area table, which allows constant time average color lookup
+- Sprite directories are converted into an atlas and cached on disk, which prevents a second load on repeated runs with the same directory
+- The target image and canvas are downscaled during search
+
+### Output quality:
+- Random positions are biased towards areas with more error
+- Error computation penalizes wrong hues more than wrong brightness, which better mimics how people percieve images
+- The search target is sharpened to keep edges between similar colors
+- The error function uses bilinear sampling, which gives smooth edges and matches how sprites are drawn
+- Chosen sprites are drawn at full detail onto an upscaled canvas
 
 ## Planned
 - Command line interface
@@ -68,25 +80,32 @@ python main.py
 - GPU scoring
 
 ## Example renders
-<!--
-<p align="center">
-  <img width="475" alt="Target image" src="docs/images/target.png" />
-  <img width="475" alt="Sprite mosaic of the target" src="docs/images/render.png" />
-</p>
--->
-*Coming soon.*
 
-## Levels of detail
-
-<!--
 <p align="center">
-  <img width="400" alt="250 sprites" src="docs/images/250.png" />
-  <img width="400" alt="1000 sprites" src="docs/images/1000.png" />
-  <img width="400" alt="2500 sprites" src="docs/images/2500.png" />
-  <img width="400" alt="5000 sprites" src="docs/images/5000.png" />
+  <img width="400" alt="Target image" src="https://github.com/user-attachments/assets/91a80bd3-d569-4a13-9e20-2fee364bd079" />
+  <img width="400" alt="Sprite mosaic of the target" src="https://github.com/user-attachments/assets/846044b6-ffbf-4153-93cc-b0b185e112fd" />
+    <br />
+  Rendered using the <a href="https://github.com/PokeAPI/sprites">PokeAPI</a> sprite set, original artwork by <a href="https://kat-tsai.com/">Kat Tsai</a>
 </p>
--->
-*Coming soon.*
+
+<p align="center">
+  <img width="400" alt="Target image" src="https://github.com/user-attachments/assets/05c72127-0494-4fd5-bfc8-1d26732c1816" />
+  <img width="400" alt="Sprite mosaic of the target" src="https://github.com/user-attachments/assets/71c8b550-8c46-46f8-8650-5787f4915034" />
+    <br />
+    <br />
+<img width="400" alt="Target image" src="https://github.com/user-attachments/assets/15973250-b04a-4098-b895-a770e1c8ac68" />
+  <img width="400" alt="Sprite mosaic of the target" src="https://github.com/user-attachments/assets/51f59c56-dbdd-4df8-854e-6fa76dff276f" />
+    <br />
+  Rendered using the Celeste sprite set, original artworks by <a href="https://www.instagram.com/fengzhan_yun/">Mina FZ</a> and <a href="https://www.instagram.com/p/C9FfCKXpLVN/">@mrn0093</a>
+</p>
+
+## Video Renders
+
+https://github.com/user-attachments/assets/8ec4b564-cea5-4cf5-99eb-94064dd0079f
+
+<p align="center">
+  <sub>Timelapse rendered using the video renderer</sub>
+</p>
 
 ## Additional Tools
 Included in the /tools directory are two python scripts which help with preparing sprites for use with the program. 
